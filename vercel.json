@@ -1,0 +1,35 @@
+{
+  "buildCommand": "npx expo export --platform web",
+  "outputDirectory": "dist",
+  "framework": null,
+  "rewrites": [
+    {
+      "source": "/trip/:id/expense/:expenseId/edit",
+      "destination": "/trip/[id]/expense/[expenseId]/edit.html"
+    },
+    {
+      "source": "/trip/:id/expense/:expenseId",
+      "destination": "/trip/[id]/expense/[expenseId].html"
+    },
+    {
+      "source": "/trip/:id/add-expense",
+      "destination": "/trip/[id]/add-expense.html"
+    },
+    {
+      "source": "/trip/:id/balances",
+      "destination": "/trip/[id]/balances.html"
+    },
+    {
+      "source": "/trip/:id/settle-up",
+      "destination": "/trip/[id]/settle-up.html"
+    },
+    {
+      "source": "/trip/:id",
+      "destination": "/trip/[id].html"
+    },
+    {
+      "source": "/join/:code",
+      "destination": "/join/[code].html"
+    }
+  ]
+}
