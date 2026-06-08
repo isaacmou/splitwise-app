@@ -26,6 +26,7 @@ export default function EditExpenseScreen() {
   const members = trip?.trip_members ?? [];
 
   const [description, setDescription] = useState('');
+  const [currency, setCurrency] = useState('USD');
   const [amountStr, setAmountStr] = useState('');
   const [paidBy, setPaidBy] = useState('');
   const [receiptLocalUri, setReceiptLocalUri] = useState<string | null>(null);
@@ -46,11 +47,12 @@ export default function EditExpenseScreen() {
   useEffect(() => {
     if (!expense || initialized) return;
     setDescription(expense.description || '');
+    setCurrency(expense.currency || trip?.currency || 'USD');
     setAmountStr(String(Number(expense.amount)));
     setPaidBy(expense.paid_by);
     loadFromExpense(expense);
     setInitialized(true);
-  }, [expense, initialized, loadFromExpense]);
+  }, [expense, initialized, loadFromExpense, trip?.currency]);
 
   const handleSave = async () => {
     if (!id || !expenseId || !trip || !expense) return;
@@ -77,6 +79,7 @@ export default function EditExpenseScreen() {
       .update({
         paid_by: paidBy,
         amount: centsToAmount(cents),
+        currency,
         description: description.trim() || 'Expense',
       })
       .eq('id', expenseId);
@@ -134,7 +137,8 @@ export default function EditExpenseScreen() {
   return (
     <Screen scroll>
       <ExpenseFormFields
-        currency={trip.currency}
+        currency={currency}
+        onCurrencyChange={setCurrency}
         members={members}
         description={description}
         onDescriptionChange={setDescription}

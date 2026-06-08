@@ -1,10 +1,17 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 import { theme } from '@/constants/theme';
 import { useReceiptUrl } from '@/hooks/useReceiptUrl';
-import { pickReceiptImage } from '@/lib/receipts';
+import { pickReceiptImage, type ReceiptImageSource } from '@/lib/receipts';
 
 type ReceiptPickerProps = {
   receiptPath: string | null;
@@ -23,17 +30,27 @@ export function ReceiptPicker({
 }: ReceiptPickerProps) {
   const signedUrlQuery = useReceiptUrl(localUri ? null : receiptPath);
   const [picking, setPicking] = useState(false);
+  const [sourceMenuOpen, setSourceMenuOpen] = useState(false);
 
   const previewUri = localUri ?? signedUrlQuery.data ?? null;
   const showPreview = !!previewUri;
   const loadingExisting = !localUri && !!receiptPath && signedUrlQuery.isLoading;
 
-  const handlePick = async () => {
-    if (disabled || picking) return;
+  const runPick = async (source: ReceiptImageSource) => {
     setPicking(true);
-    const picked = await pickReceiptImage();
+    const picked = await pickReceiptImage(source);
     setPicking(false);
     if (picked) onPick(picked.uri, picked.mimeType);
+  };
+
+  const handlePick = () => {
+    if (disabled || picking) return;
+    setSourceMenuOpen(true);
+  };
+
+  const handleSourceChoice = (source: ReceiptImageSource) => {
+    setSourceMenuOpen(false);
+    void runPick(source);
   };
 
   return (
@@ -75,11 +92,43 @@ export function ReceiptPicker({
           ]}
         >
           <Text style={styles.placeholderTitle}>
-            {picking ? 'Opening photo library…' : 'Add receipt photo'}
+            {picking ? 'Opening…' : 'Add receipt photo'}
           </Text>
-          <Text style={styles.placeholderHint}>Tap to choose from your library</Text>
+          <Text style={styles.placeholderHint}>Tap to take a photo or choose from library</Text>
         </Pressable>
       )}
+
+      <Modal
+        visible={sourceMenuOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSourceMenuOpen(false)}
+      >
+        <Pressable style={styles.backdrop} onPress={() => setSourceMenuOpen(false)}>
+          <Pressable style={styles.dialog} onPress={(e) => e.stopPropagation()}>
+            <Text style={styles.dialogTitle}>Add receipt</Text>
+            <Text style={styles.dialogMessage}>Choose how to add your receipt</Text>
+            <Pressable
+              style={({ pressed }) => [styles.choiceBtn, pressed && styles.pressed]}
+              onPress={() => handleSourceChoice('camera')}
+            >
+              <Text style={styles.choiceText}>Take photo</Text>
+            </Pressable>
+            <Pressable
+              style={({ pressed }) => [styles.choiceBtn, pressed && styles.pressed]}
+              onPress={() => handleSourceChoice('library')}
+            >
+              <Text style={styles.choiceText}>Choose from library</Text>
+            </Pressable>
+            <Pressable
+              style={({ pressed }) => [styles.cancelBtn, pressed && styles.pressed]}
+              onPress={() => setSourceMenuOpen(false)}
+            >
+              <Text style={styles.cancelText}>Cancel</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -152,5 +201,57 @@ const styles = StyleSheet.create({
   },
   disabled: {
     opacity: 0.5,
+  },
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  dialog: {
+    width: '100%',
+    maxWidth: 340,
+    backgroundColor: theme.surface,
+    borderRadius: 16,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: theme.border,
+  },
+  dialogTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: theme.text,
+    marginBottom: 8,
+  },
+  dialogMessage: {
+    fontSize: 15,
+    lineHeight: 22,
+    color: theme.textMuted,
+    marginBottom: 16,
+  },
+  choiceBtn: {
+    paddingVertical: 14,
+    borderRadius: 10,
+    backgroundColor: theme.background,
+    borderWidth: 1,
+    borderColor: theme.border,
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  choiceText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: theme.primary,
+  },
+  cancelBtn: {
+    paddingVertical: 14,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  cancelText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: theme.textMuted,
   },
 });

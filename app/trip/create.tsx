@@ -7,11 +7,10 @@ import { Input } from '@/components/ui/Input';
 import { Screen } from '@/components/ui/Screen';
 import { theme } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
+import { CURRENCIES, normalizeCurrencyCode } from '@/constants/currencies';
 import { generateInviteCode } from '@/lib/invite';
 import { formatSupabaseError } from '@/lib/supabase-errors';
 import { supabase } from '@/lib/supabase';
-
-const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'JPY', 'INR', 'SGD', 'HKD', 'TWD'];
 
 export default function CreateTripScreen() {
   const router = useRouter();
@@ -75,7 +74,7 @@ export default function CreateTripScreen() {
       <Input
         label="Currency (ISO code)"
         value={currency}
-        onChangeText={(t) => setCurrency(t.toUpperCase().slice(0, 3))}
+        onChangeText={(t) => setCurrency(normalizeCurrencyCode(t))}
         placeholder="USD"
         autoCapitalize="characters"
       />

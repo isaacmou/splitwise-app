@@ -2,7 +2,10 @@ export type Settlement = {
   from: string;
   to: string;
   amount: number;
+  currency: string;
 };
+
+type MoneyLine = { currency: string };
 
 export function computeNetBalances(
   memberIds: string[],
@@ -40,8 +43,45 @@ export function computeNetBalances(
   return balances;
 }
 
+export function collectCurrencies(
+  items: MoneyLine[],
+  fallbackCurrency = 'USD'
+): string[] {
+  const set = new Set<string>();
+  for (const item of items) {
+    set.add(item.currency || fallbackCurrency);
+  }
+  if (set.size === 0) set.add(fallbackCurrency);
+  return [...set].sort();
+}
+
+export function computeBalancesByCurrency(
+  memberIds: string[],
+  expenses: { paid_by: string; amount: number; currency: string }[],
+  splits: { user_id: string; share_amount: number; currency: string }[],
+  payments: { from_user_id: string; to_user_id: string; amount: number; currency: string }[] = [],
+  fallbackCurrency = 'USD'
+): Record<string, Record<string, number>> {
+  const currencies = collectCurrencies([...expenses, ...splits, ...payments], fallbackCurrency);
+  const balancesByCurrency: Record<string, Record<string, number>> = {};
+
+  for (const currency of currencies) {
+    balancesByCurrency[currency] = computeNetBalances(
+      memberIds,
+      expenses.filter((e) => (e.currency || fallbackCurrency) === currency),
+      splits.filter((s) => (s.currency || fallbackCurrency) === currency),
+      payments.filter((p) => (p.currency || fallbackCurrency) === currency)
+    );
+  }
+
+  return balancesByCurrency;
+}
+
 /** Positive balance = others owe this person. */
-export function simplifyDebts(balances: Record<string, number>): Settlement[] {
+export function simplifyDebts(
+  balances: Record<string, number>,
+  currency: string
+): Settlement[] {
   type Node = { id: string; amount: number };
   const creditors: Node[] = [];
   const debtors: Node[] = [];
@@ -66,6 +106,7 @@ export function simplifyDebts(balances: Record<string, number>): Settlement[] {
         from: debtors[j].id,
         to: creditors[i].id,
         amount: Math.round(pay * 100) / 100,
+        currency,
       });
     }
     creditors[i].amount -= pay;

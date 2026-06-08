@@ -12,8 +12,12 @@ export default function SetupScreen() {
         <Text style={styles.title}>Connect Supabase</Text>
         <Text style={styles.body}>
           Create a project at supabase.com, run the SQL migration in{' '}
-          <Text style={styles.code}>supabase/migrations/001_initial.sql</Text>, then add your
-          credentials to a <Text style={styles.code}>.env</Text> file:
+          <Text style={styles.code}>supabase/migrations/001_initial.sql</Text>, then in{' '}
+          <Text style={styles.code}>Authentication → Providers → Email</Text> turn off{' '}
+          <Text style={styles.code}>Confirm email</Text> so new users can sign in right away.
+        </Text>
+        <Text style={styles.body}>
+          Add your credentials to a <Text style={styles.code}>.env</Text> file:
         </Text>
         <View style={styles.codeBlock}>
           <Text style={styles.codeText}>

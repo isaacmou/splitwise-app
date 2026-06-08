@@ -1,24 +1,27 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet, Text } from 'react-native';
 
 import { PayerPicker } from '@/components/MemberPicker';
 import { Button } from '@/components/ui/Button';
 import { AmountInput } from '@/components/ui/AmountInput';
 import { Input } from '@/components/ui/Input';
 import { LoadingScreen, Screen } from '@/components/ui/Screen';
+import { CURRENCIES, normalizeCurrencyCode } from '@/constants/currencies';
+import { theme } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTrip } from '@/hooks/useTrip';
 import { centsToAmount, parseAmountToCents } from '@/lib/splits';
 import { supabase } from '@/lib/supabase';
 
 export default function SettleUpScreen() {
-  const { id, from, to, amount } = useLocalSearchParams<{
+  const { id, from, to, amount, currency: currencyParam } = useLocalSearchParams<{
     id: string;
     from?: string;
     to?: string;
     amount?: string;
+    currency?: string;
   }>();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -28,9 +31,14 @@ export default function SettleUpScreen() {
   const members = trip?.trip_members ?? [];
   const [fromUserId, setFromUserId] = useState('');
   const [toUserId, setToUserId] = useState('');
+  const [currency, setCurrency] = useState('USD');
   const [amountStr, setAmountStr] = useState('');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (trip?.currency) setCurrency(currencyParam || trip.currency);
+  }, [trip?.currency, currencyParam]);
 
   useEffect(() => {
     if (!members.length) return;
@@ -67,6 +75,7 @@ export default function SettleUpScreen() {
       from_user_id: fromUserId,
       to_user_id: toUserId,
       amount: centsToAmount(cents),
+      currency,
       note: note.trim(),
       created_by: user.id,
     });
@@ -99,8 +108,16 @@ export default function SettleUpScreen() {
         onSelect={setToUserId}
         label="Who received?"
       />
+      <Input
+        label="Currency (ISO code)"
+        value={currency}
+        onChangeText={(t) => setCurrency(normalizeCurrencyCode(t))}
+        placeholder="USD"
+        autoCapitalize="characters"
+      />
+      <Text style={styles.hint}>Common: {CURRENCIES.join(', ')}</Text>
       <AmountInput
-        label={`Amount (${trip?.currency ?? 'USD'})`}
+        label={`Amount (${currency})`}
         value={amountStr}
         onChangeText={setAmountStr}
       />
@@ -118,3 +135,12 @@ export default function SettleUpScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  hint: {
+    marginTop: -8,
+    marginBottom: 16,
+    fontSize: 13,
+    color: theme.textMuted,
+  },
+});

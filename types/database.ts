@@ -34,6 +34,7 @@ export type Expense = {
   trip_id: string;
   paid_by: string;
   amount: number;
+  currency: string;
   description: string;
   receipt_path: string | null;
   created_at: string;
@@ -61,6 +62,7 @@ export type Payment = {
   from_user_id: string;
   to_user_id: string;
   amount: number;
+  currency: string;
   note: string;
   created_by: string;
   created_at: string;
@@ -121,6 +123,7 @@ export type Database = {
           trip_id: string;
           paid_by: string;
           amount: number;
+          currency?: string;
           description?: string;
           receipt_path?: string | null;
           id?: string;
@@ -130,6 +133,7 @@ export type Database = {
           description?: string;
           amount?: number;
           paid_by?: string;
+          currency?: string;
           receipt_path?: string | null;
         };
         Relationships: [];
@@ -154,6 +158,7 @@ export type Database = {
           from_user_id: string;
           to_user_id: string;
           amount: number;
+          currency?: string;
           note?: string;
           created_by: string;
           id?: string;
@@ -161,6 +166,7 @@ export type Database = {
         };
         Update: {
           note?: string;
+          currency?: string;
         };
         Relationships: [];
       };

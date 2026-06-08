@@ -1,13 +1,19 @@
+import { StyleSheet, Text } from 'react-native';
+
 import { PayerPicker } from '@/components/MemberPicker';
 import { ReceiptPicker } from '@/components/ReceiptPicker';
 import { SplitEditor } from '@/components/SplitEditor';
 import { AmountInput } from '@/components/ui/AmountInput';
 import { Input } from '@/components/ui/Input';
+import { CURRENCIES, normalizeCurrencyCode } from '@/constants/currencies';
+import { theme } from '@/constants/theme';
 import type { SplitMode } from '@/lib/splits';
 import type { TripMember } from '@/types/database';
 
 type ExpenseFormFieldsProps = {
   currency: string;
+  onCurrencyChange?: (value: string) => void;
+  currencyEditable?: boolean;
   members: TripMember[];
   description: string;
   onDescriptionChange: (value: string) => void;
@@ -30,6 +36,8 @@ type ExpenseFormFieldsProps = {
 
 export function ExpenseFormFields({
   currency,
+  onCurrencyChange,
+  currencyEditable = Boolean(onCurrencyChange),
   members,
   description,
   onDescriptionChange,
@@ -57,6 +65,20 @@ export function ExpenseFormFields({
         onChangeText={onDescriptionChange}
         placeholder="Dinner, taxi, hotel…"
       />
+      {currencyEditable && onCurrencyChange ? (
+        <>
+          <Input
+            label="Currency (ISO code)"
+            value={currency}
+            onChangeText={(t) => onCurrencyChange(normalizeCurrencyCode(t))}
+            placeholder="USD"
+            autoCapitalize="characters"
+          />
+          <Text style={styles.hint}>
+            Use the currency that was actually paid. Common: {CURRENCIES.join(', ')}
+          </Text>
+        </>
+      ) : null}
       <AmountInput
         label={`Amount (${currency})`}
         value={amountStr}
@@ -86,3 +108,12 @@ export function ExpenseFormFields({
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  hint: {
+    marginTop: -8,
+    marginBottom: 16,
+    fontSize: 13,
+    color: theme.textMuted,
+  },
+});

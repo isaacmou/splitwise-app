@@ -58,7 +58,7 @@ export default function ExpenseDetailScreen() {
   }
 
   const splits = expense.expense_splits ?? [];
-  const currency = trip.currency;
+  const currency = expense.currency || trip.currency;
 
   return (
     <Screen scroll>

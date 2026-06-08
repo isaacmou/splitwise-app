@@ -21,7 +21,7 @@ type AuthContextValue = {
     email: string,
     password: string,
     displayName: string
-  ) => Promise<{ error: string | null }>;
+  ) => Promise<{ error: string | null; session: Session | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 };
@@ -79,12 +79,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signUp = useCallback(
     async (email: string, password: string, displayName: string) => {
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: { data: { display_name: displayName } },
       });
-      return { error: error?.message ?? null };
+      return { error: error?.message ?? null, session: data.session };
     },
     []
   );

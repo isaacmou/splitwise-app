@@ -21,16 +21,19 @@ export default function BalancesScreen() {
 
   const trip = tripQuery.data;
   const members = trip?.trip_members ?? [];
-  const { balances, settlements } = useBalances(
+  const defaultCurrency = trip?.currency ?? 'USD';
+  const { currencies, balancesByCurrency, settlementsByCurrency } = useBalances(
     members,
     expensesQuery.data,
-    paymentsQuery.data
+    paymentsQuery.data,
+    defaultCurrency
   );
 
-  const openSettleUp = (from?: string, to?: string, amount?: number) => {
+  const openSettleUp = (currency: string, from?: string, to?: string, amount?: number) => {
     router.push({
       pathname: `/trip/${id}/settle-up`,
       params: {
+        currency,
         ...(from ? { from } : {}),
         ...(to ? { to } : {}),
         ...(amount !== undefined ? { amount: String(amount) } : {}),
@@ -50,67 +53,78 @@ export default function BalancesScreen() {
     );
   }
 
-  const myBalance = user ? balances[user.id] ?? 0 : 0;
+  const myBalanceEntries = user
+    ? currencies.map((currency) => ({
+        currency,
+        amount: balancesByCurrency[currency][user.id] ?? 0,
+      }))
+    : [];
   const payments = paymentsQuery.data ?? [];
+  const hasSettlements = currencies.some(
+    (currency) => (settlementsByCurrency[currency] ?? []).length > 0
+  );
 
   return (
     <Screen scroll>
-      <BalanceCard
-        title="Your balance"
-        amount={myBalance}
-        currency={trip.currency}
-        positive={myBalance > 0}
-      />
+      <BalanceCard title="Your balance" entries={myBalanceEntries} />
 
       <Button
         title="Record payment"
-        onPress={() => openSettleUp()}
+        onPress={() => openSettleUp(defaultCurrency)}
         style={styles.recordBtn}
       />
 
-      <Text style={styles.section}>Everyone</Text>
-      {members.map((m) => {
-        const bal = balances[m.user_id] ?? 0;
-        const name = m.profiles?.display_name ?? 'Member';
-        const isMe = m.user_id === user?.id;
-        return (
-          <View key={m.user_id} style={styles.row}>
-            <Text style={styles.name}>
-              {name}
-              {isMe ? ' (you)' : ''}
-            </Text>
-            <Text
-              style={[
-                styles.bal,
-                bal > 0.01 && styles.positive,
-                bal < -0.01 && styles.negative,
-              ]}
-            >
-              {Math.abs(bal) < 0.01
-                ? 'settled'
-                : bal > 0
-                  ? `+${formatMoney(bal, trip.currency)}`
-                  : `-${formatMoney(Math.abs(bal), trip.currency)}`}
-            </Text>
-          </View>
-        );
-      })}
+      {currencies.map((currency) => (
+        <View key={currency}>
+          <Text style={styles.section}>
+            {currencies.length > 1 ? `Everyone (${currency})` : 'Everyone'}
+          </Text>
+          {members.map((m) => {
+            const bal = balancesByCurrency[currency][m.user_id] ?? 0;
+            const name = m.profiles?.display_name ?? 'Member';
+            const isMe = m.user_id === user?.id;
+            return (
+              <View key={`${currency}-${m.user_id}`} style={styles.row}>
+                <Text style={styles.name}>
+                  {name}
+                  {isMe ? ' (you)' : ''}
+                </Text>
+                <Text
+                  style={[
+                    styles.bal,
+                    bal > 0.01 && styles.positive,
+                    bal < -0.01 && styles.negative,
+                  ]}
+                >
+                  {Math.abs(bal) < 0.01
+                    ? 'settled'
+                    : bal > 0
+                      ? `+${formatMoney(bal, currency)}`
+                      : `-${formatMoney(Math.abs(bal), currency)}`}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      ))}
 
       <Text style={[styles.section, styles.settleTitle]}>Settle up</Text>
-      {settlements.length === 0 ? (
+      {!hasSettlements ? (
         <EmptyState title="All settled" subtitle="No payments needed between members" />
       ) : (
-        settlements.map((s, i) => (
-          <SettlementRow
-            key={`${s.from}-${s.to}-${i}`}
-            fromName={memberName(members, s.from)}
-            toName={memberName(members, s.to)}
-            amount={s.amount}
-            currency={trip.currency}
-            onPress={() => openSettleUp(s.from, s.to, s.amount)}
-            actionHint="Tap to record this payment"
-          />
-        ))
+        currencies.flatMap((currency) =>
+          (settlementsByCurrency[currency] ?? []).map((s, i) => (
+            <SettlementRow
+              key={`${currency}-${s.from}-${s.to}-${i}`}
+              fromName={memberName(members, s.from)}
+              toName={memberName(members, s.to)}
+              amount={s.amount}
+              currency={currency}
+              onPress={() => openSettleUp(currency, s.from, s.to, s.amount)}
+              actionHint="Tap to record this payment"
+            />
+          ))
+        )
       )}
 
       {payments.length > 0 && (
@@ -122,7 +136,7 @@ export default function BalancesScreen() {
                 <Text style={styles.bold}>{memberName(members, p.from_user_id)}</Text> paid{' '}
                 <Text style={styles.bold}>{memberName(members, p.to_user_id)}</Text>{' '}
                 <Text style={styles.paymentAmount}>
-                  {formatMoney(Number(p.amount), trip.currency)}
+                  {formatMoney(Number(p.amount), p.currency || defaultCurrency)}
                 </Text>
               </Text>
               <Text style={styles.paymentMeta}>

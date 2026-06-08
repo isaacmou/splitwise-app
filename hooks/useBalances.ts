@@ -1,38 +1,59 @@
 import { useMemo } from 'react';
 
-import { computeNetBalances, simplifyDebts, type Settlement } from '@/lib/balances';
+import {
+  computeBalancesByCurrency,
+  simplifyDebts,
+  type Settlement,
+} from '@/lib/balances';
 import type { ExpenseWithSplits, Payment, TripMember } from '@/types/database';
 
 export function useBalances(
   members: TripMember[],
   expenses: ExpenseWithSplits[] | undefined,
-  payments: Payment[] | undefined = []
+  payments: Payment[] | undefined = [],
+  defaultCurrency = 'USD'
 ) {
   return useMemo(() => {
     const memberIds = members.map((m) => m.user_id);
-    const flatSplits = (expenses ?? []).flatMap((e) =>
+    const expenseRows = (expenses ?? []).map((e) => ({
+      paid_by: e.paid_by,
+      amount: Number(e.amount),
+      currency: e.currency || defaultCurrency,
+    }));
+    const splitRows = (expenses ?? []).flatMap((e) =>
       (e.expense_splits ?? []).map((s) => ({
         user_id: s.user_id,
         share_amount: Number(s.share_amount),
+        currency: e.currency || defaultCurrency,
       }))
     );
+    const paymentRows = (payments ?? []).map((p) => ({
+      from_user_id: p.from_user_id,
+      to_user_id: p.to_user_id,
+      amount: Number(p.amount),
+      currency: p.currency || defaultCurrency,
+    }));
 
-    const balances = computeNetBalances(
+    const balancesByCurrency = computeBalancesByCurrency(
       memberIds,
-      (expenses ?? []).map((e) => ({
-        paid_by: e.paid_by,
-        amount: Number(e.amount),
-      })),
-      flatSplits,
-      (payments ?? []).map((p) => ({
-        from_user_id: p.from_user_id,
-        to_user_id: p.to_user_id,
-        amount: Number(p.amount),
-      }))
+      expenseRows,
+      splitRows,
+      paymentRows,
+      defaultCurrency
+    );
+    const currencies = Object.keys(balancesByCurrency).sort();
+
+    const settlementsByCurrency = Object.fromEntries(
+      currencies.map((currency) => [
+        currency,
+        simplifyDebts(balancesByCurrency[currency], currency),
+      ])
+    ) as Record<string, Settlement[]>;
+
+    const settlements: Settlement[] = currencies.flatMap(
+      (currency) => settlementsByCurrency[currency]
     );
 
-    const settlements: Settlement[] = simplifyDebts(balances);
-
-    return { balances, settlements };
-  }, [members, expenses, payments]);
+    return { currencies, balancesByCurrency, settlementsByCurrency, settlements };
+  }, [members, expenses, payments, defaultCurrency]);
 }

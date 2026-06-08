@@ -23,10 +23,40 @@ export function receiptStoragePath(
   return `${tripId}/${expenseId}.${ext}`;
 }
 
-export async function pickReceiptImage(): Promise<{
+export type ReceiptImageSource = 'camera' | 'library';
+
+const PICKER_OPTIONS: ImagePicker.ImagePickerOptions = {
+  mediaTypes: ['images'],
+  allowsEditing: true,
+  quality: 0.85,
+};
+
+export async function pickReceiptImage(
+  source: ReceiptImageSource
+): Promise<{
   uri: string;
   mimeType: string;
 } | null> {
+  if (source === 'camera') {
+    const { status } = await ImagePicker.requestCameraPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert(
+        'Permission required',
+        'Allow camera access to take a receipt photo.'
+      );
+      return null;
+    }
+
+    const result = await ImagePicker.launchCameraAsync(PICKER_OPTIONS);
+    if (result.canceled || !result.assets[0]) return null;
+
+    const asset = result.assets[0];
+    return {
+      uri: asset.uri,
+      mimeType: asset.mimeType ?? 'image/jpeg',
+    };
+  }
+
   const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (status !== 'granted') {
     Alert.alert(
@@ -36,12 +66,7 @@ export async function pickReceiptImage(): Promise<{
     return null;
   }
 
-  const result = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ['images'],
-    allowsEditing: true,
-    quality: 0.85,
-  });
-
+  const result = await ImagePicker.launchImageLibraryAsync(PICKER_OPTIONS);
   if (result.canceled || !result.assets[0]) return null;
 
   const asset = result.assets[0];

@@ -23,9 +23,19 @@ export default function TripDetailScreen() {
   const members = trip?.trip_members ?? [];
   const expenses = expensesQuery.data ?? [];
   const payments = paymentsQuery.data ?? [];
-  const { balances } = useBalances(members, expenses, payments);
+  const { currencies, balancesByCurrency } = useBalances(
+    members,
+    expenses,
+    payments,
+    trip?.currency ?? 'USD'
+  );
 
-  const myBalance = user ? balances[user.id] ?? 0 : 0;
+  const myBalanceEntries = user
+    ? currencies.map((currency) => ({
+        currency,
+        amount: balancesByCurrency[currency][user.id] ?? 0,
+      }))
+    : [];
 
   const shareInvite = useCallback(async () => {
     if (!trip) return;
@@ -53,12 +63,7 @@ export default function TripDetailScreen() {
 
   return (
     <Screen style={styles.screen}>
-      <BalanceCard
-        title="Your balance"
-        amount={myBalance}
-        currency={trip.currency}
-        positive={myBalance > 0}
-      />
+      <BalanceCard title="Your balance" entries={myBalanceEntries} />
 
       <View style={styles.inviteRow}>
         <View>
@@ -114,7 +119,6 @@ export default function TripDetailScreen() {
           <ExpenseRow
             expense={item}
             payerName={memberName(members, item.paid_by)}
-            currency={trip.currency}
             onPress={() => router.push(`/trip/${id}/expense/${item.id}`)}
           />
         )}

@@ -38,7 +38,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow access to your photos to attach receipt images to expenses."
+          "photosPermission": "Allow access to your photos to attach receipt images to expenses.",
+          "cameraPermission": "Allow camera access to take receipt photos for expenses."
         }
       ]
     ],

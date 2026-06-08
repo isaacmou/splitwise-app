@@ -23,6 +23,7 @@ export default function AddExpenseScreen() {
 
   const members = trip?.trip_members ?? [];
   const [description, setDescription] = useState('');
+  const [currency, setCurrency] = useState('USD');
   const [amountStr, setAmountStr] = useState('');
   const [paidBy, setPaidBy] = useState('');
   const [receiptLocalUri, setReceiptLocalUri] = useState<string | null>(null);
@@ -37,6 +38,10 @@ export default function AddExpenseScreen() {
     changeSplitMode,
     updateShareAmount,
   } = useExpenseSplitForm(amountStr, paidBy);
+
+  useEffect(() => {
+    if (trip?.currency) setCurrency(trip.currency);
+  }, [trip?.currency]);
 
   useEffect(() => {
     if (members.length && !paidBy && user) {
@@ -71,6 +76,7 @@ export default function AddExpenseScreen() {
         trip_id: id,
         paid_by: paidBy,
         amount: centsToAmount(cents),
+        currency,
         description: description.trim() || 'Expense',
       })
       .select()
@@ -119,7 +125,8 @@ export default function AddExpenseScreen() {
   return (
     <Screen scroll>
       <ExpenseFormFields
-        currency={trip?.currency ?? 'USD'}
+        currency={currency}
+        onCurrencyChange={setCurrency}
         members={members}
         description={description}
         onDescriptionChange={setDescription}

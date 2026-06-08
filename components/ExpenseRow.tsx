@@ -7,11 +7,11 @@ import type { ExpenseWithSplits, Profile } from '@/types/database';
 type ExpenseRowProps = {
   expense: ExpenseWithSplits;
   payerName: string;
-  currency: string;
   onPress?: () => void;
 };
 
-export function ExpenseRow({ expense, payerName, currency, onPress }: ExpenseRowProps) {
+export function ExpenseRow({ expense, payerName, onPress }: ExpenseRowProps) {
+  const currency = expense.currency || 'USD';
   const splitCount = expense.expense_splits?.length ?? 0;
 
   return (

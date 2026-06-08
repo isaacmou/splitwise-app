@@ -1,6 +1,6 @@
 import { Link, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -15,6 +15,7 @@ export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleLogin = async () => {
     if (!isSupabaseConfigured) {
@@ -22,13 +23,19 @@ export default function LoginScreen() {
       return;
     }
     if (!email.trim() || !password) {
-      Alert.alert('Missing fields', 'Enter email and password.');
+      setError('Enter email and password.');
       return;
     }
+    setError(null);
     setLoading(true);
-    const { error } = await signIn(email.trim(), password);
-    setLoading(false);
-    if (error) Alert.alert('Sign in failed', error);
+    try {
+      const { error: signInError } = await signIn(email.trim(), password);
+      if (signInError) setError(signInError);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -43,7 +50,10 @@ export default function LoginScreen() {
         <Input
           label="Email"
           value={email}
-          onChangeText={setEmail}
+          onChangeText={(value) => {
+            setEmail(value);
+            if (error) setError(null);
+          }}
           autoCapitalize="none"
           keyboardType="email-address"
           autoComplete="email"
@@ -51,12 +61,17 @@ export default function LoginScreen() {
         <Input
           label="Password"
           value={password}
-          onChangeText={setPassword}
+          onChangeText={(value) => {
+            setPassword(value);
+            if (error) setError(null);
+          }}
           secureTextEntry
           autoComplete="password"
         />
 
         <Button title={loading ? 'Signing in…' : 'Sign in'} onPress={handleLogin} disabled={loading} />
+
+        {error ? <Text style={styles.error}>{error}</Text> : null}
 
         <View style={styles.footer}>
           <Text style={styles.footerText}>No account? </Text>
@@ -83,6 +98,13 @@ const styles = StyleSheet.create({
     color: theme.textMuted,
     textAlign: 'center',
     marginBottom: 32,
+  },
+  error: {
+    marginTop: 12,
+    fontSize: 14,
+    color: theme.danger,
+    textAlign: 'center',
+    lineHeight: 20,
   },
   footer: {
     flexDirection: 'row',

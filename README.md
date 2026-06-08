@@ -25,7 +25,7 @@ Built with **Expo**, **TypeScript**, **Expo Router**, and **Supabase** (auth, Po
 
 1. Create a project at [supabase.com](https://supabase.com).
 2. Open **SQL Editor** and run the full migration: [`supabase/migrations/001_initial.sql`](supabase/migrations/001_initial.sql).
-3. In **Authentication → Providers**, enable **Email** (disable “Confirm email” for faster local testing if you prefer).
+3. In **Authentication → Providers → Email**, enable **Email** and turn off **Confirm email** so users can sign in immediately after sign up.
 4. Copy **Project URL** and **anon public key** from **Settings → API**.
 
 ### 2. Environment variables

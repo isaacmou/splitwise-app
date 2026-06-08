@@ -3,27 +3,62 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { theme } from '@/constants/theme';
 import { formatMoney } from '@/lib/format';
 
+type BalanceEntry = {
+  currency: string;
+  amount: number;
+};
+
 type BalanceCardProps = {
   title: string;
-  amount: number;
-  currency: string;
+  amount?: number;
+  currency?: string;
+  entries?: BalanceEntry[];
   positive?: boolean;
 };
 
-export function BalanceCard({ title, amount, currency, positive }: BalanceCardProps) {
+function balanceColor(amount: number) {
   const isZero = Math.abs(amount) < 0.01;
-  const color = isZero ? theme.textMuted : positive ? theme.success : theme.danger;
+  if (isZero) return theme.textMuted;
+  return amount > 0 ? theme.success : theme.danger;
+}
+
+function balanceHint(amount: number) {
+  const isZero = Math.abs(amount) < 0.01;
+  if (isZero) return null;
+  return amount > 0 ? 'others owe you' : 'you owe others';
+}
+
+export function BalanceCard({ title, amount = 0, currency = 'USD', entries, positive }: BalanceCardProps) {
+  const lines = entries ?? [{ currency, amount }];
+  const allSettled = lines.every((line) => Math.abs(line.amount) < 0.01);
 
   return (
     <View style={styles.card}>
       <Text style={styles.title}>{title}</Text>
-      <Text style={[styles.amount, { color }]}>
-        {isZero ? 'Settled up' : formatMoney(Math.abs(amount), currency)}
-      </Text>
-      {!isZero && (
-        <Text style={styles.hint}>
-          {positive ? 'others owe you' : 'you owe others'}
-        </Text>
+      {allSettled ? (
+        <Text style={[styles.amount, { color: '#fff' }]}>Settled up</Text>
+      ) : (
+        lines
+          .filter((line) => Math.abs(line.amount) >= 0.01)
+          .map((line) => {
+            const hint = balanceHint(line.amount);
+            const color =
+              entries || positive === undefined
+                ? balanceColor(line.amount)
+                : positive
+                  ? theme.success
+                  : theme.danger;
+
+            return (
+              <View key={line.currency} style={styles.line}>
+                <Text style={[styles.amount, { color }]}>
+                  {line.amount > 0 ? '+' : '-'}
+                  {formatMoney(Math.abs(line.amount), line.currency)}
+                </Text>
+                {hint ? <Text style={styles.hint}>{hint}</Text> : null}
+              </View>
+            );
+          })
       )}
     </View>
   );
@@ -80,6 +115,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginBottom: 4,
   },
+  line: {
+    marginTop: 4,
+  },
   amount: {
     color: '#fff',
     fontSize: 28,
@@ -88,7 +126,7 @@ const styles = StyleSheet.create({
   hint: {
     color: 'rgba(255,255,255,0.75)',
     fontSize: 13,
-    marginTop: 4,
+    marginTop: 2,
   },
   settlement: {
     backgroundColor: theme.surface,
