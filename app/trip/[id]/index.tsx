@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback } from 'react';
-import { Alert, FlatList, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useMemo } from 'react';
+import { FlatList, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
 import { memberName, ExpenseRow } from '@/components/ExpenseRow';
 import { BalanceCard } from '@/components/BalanceCard';
@@ -10,6 +10,12 @@ import { theme } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { useExpenses, usePayments, useTrip } from '@/hooks/useTrip';
 import { useBalances } from '@/hooks/useBalances';
+import { formatMoney, formatRelativeDate } from '@/lib/format';
+import type { ExpenseWithSplits, Payment } from '@/types/database';
+
+type ActivityItem =
+  | { kind: 'expense'; data: ExpenseWithSplits }
+  | { kind: 'payment'; data: Payment };
 
 export default function TripDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -37,6 +43,16 @@ export default function TripDetailScreen() {
       }))
     : [];
 
+  const activity = useMemo<ActivityItem[]>(() => {
+    const items: ActivityItem[] = [
+      ...expenses.map((data) => ({ kind: 'expense' as const, data })),
+      ...payments.map((data) => ({ kind: 'payment' as const, data })),
+    ];
+    return items.sort(
+      (a, b) => new Date(b.data.created_at).getTime() - new Date(a.data.created_at).getTime()
+    );
+  }, [expenses, payments]);
+
   const shareInvite = useCallback(async () => {
     if (!trip) return;
     const link = `tripsplit://join/${trip.invite_code}`;
@@ -61,8 +77,8 @@ export default function TripDetailScreen() {
     );
   }
 
-  return (
-    <Screen style={styles.screen}>
+  const listHeader = (
+    <>
       <BalanceCard title="Your balance" entries={myBalanceEntries} />
 
       <View style={styles.inviteRow}>
@@ -106,22 +122,55 @@ export default function TripDetailScreen() {
         style={styles.balancesBtn}
       />
 
-      <Text style={styles.section}>Expenses</Text>
+      <Text style={styles.section}>Activity</Text>
+    </>
+  );
+
+  const defaultCurrency = trip.currency ?? 'USD';
+
+  return (
+    <Screen style={styles.screen}>
       <FlatList
-        data={expenses}
-        keyExtractor={(item) => item.id}
-        refreshing={expensesQuery.isRefetching}
+        data={activity}
+        keyExtractor={(item) => `${item.kind}-${item.data.id}`}
+        ListHeaderComponent={listHeader}
+        refreshing={expensesQuery.isRefetching || paymentsQuery.isRefetching}
         onRefresh={refetch}
         ListEmptyComponent={
-          <EmptyState title="No expenses yet" subtitle="Add the first expense for this trip" />
-        }
-        renderItem={({ item }) => (
-          <ExpenseRow
-            expense={item}
-            payerName={memberName(members, item.paid_by)}
-            onPress={() => router.push(`/trip/${id}/expense/${item.id}`)}
+          <EmptyState
+            title="No activity yet"
+            subtitle="Add an expense or record a settlement to get started"
           />
-        )}
+        }
+        renderItem={({ item }) => {
+          if (item.kind === 'expense') {
+            return (
+              <ExpenseRow
+                expense={item.data}
+                payerName={memberName(members, item.data.paid_by)}
+                onPress={() => router.push(`/trip/${id}/expense/${item.data.id}`)}
+              />
+            );
+          }
+
+          const payment = item.data;
+          const currency = payment.currency || defaultCurrency;
+          return (
+            <View style={styles.paymentRow}>
+              <Text style={styles.paymentText}>
+                <Text style={styles.bold}>{memberName(members, payment.from_user_id)}</Text> paid{' '}
+                <Text style={styles.bold}>{memberName(members, payment.to_user_id)}</Text>{' '}
+                <Text style={styles.paymentAmount}>
+                  {formatMoney(Number(payment.amount), currency)}
+                </Text>
+              </Text>
+              <Text style={styles.paymentMeta}>
+                Settlement · {formatRelativeDate(payment.created_at)}
+                {payment.note ? ` · ${payment.note}` : ''}
+              </Text>
+            </View>
+          );
+        }}
       />
     </Screen>
   );
@@ -160,5 +209,25 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 8, marginBottom: 8 },
   actionBtn: { flex: 1 },
   balancesBtn: { marginBottom: 16 },
+  paymentRow: {
+    backgroundColor: theme.surface,
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: theme.border,
+  },
+  paymentText: {
+    fontSize: 15,
+    color: theme.text,
+    lineHeight: 22,
+  },
+  bold: { fontWeight: '600' },
+  paymentAmount: { fontWeight: '700', color: theme.primary },
+  paymentMeta: {
+    fontSize: 13,
+    color: theme.textMuted,
+    marginTop: 6,
+  },
   error: { color: theme.danger },
 });
