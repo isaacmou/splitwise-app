@@ -117,3 +117,113 @@ export function simplifyDebts(
 
   return settlements;
 }
+
+function roundCents(amount: number): number {
+  return Math.round(amount * 100) / 100;
+}
+
+export type PersonalActivityAmounts = {
+  owe: number;
+  lent: number;
+  paid: number;
+  received: number;
+};
+
+const ZERO_AMOUNTS: PersonalActivityAmounts = { owe: 0, lent: 0, paid: 0, received: 0 };
+
+export function getUserExpenseAmounts(
+  expense: {
+    paid_by: string;
+    expense_splits?: { user_id: string; share_amount: number }[];
+  },
+  userId: string | undefined
+): PersonalActivityAmounts {
+  if (!userId) return ZERO_AMOUNTS;
+
+  const splits = expense.expense_splits ?? [];
+
+  if (expense.paid_by === userId) {
+    const lent = splits
+      .filter((s) => s.user_id !== userId)
+      .reduce((sum, s) => sum + Number(s.share_amount), 0);
+    return { ...ZERO_AMOUNTS, lent: roundCents(lent) };
+  }
+
+  const mySplit = splits.find((s) => s.user_id === userId);
+  if (mySplit) {
+    return { ...ZERO_AMOUNTS, owe: roundCents(Number(mySplit.share_amount)) };
+  }
+
+  return ZERO_AMOUNTS;
+}
+
+export function getUserPaymentAmounts(
+  payment: { from_user_id: string; to_user_id: string; amount: number },
+  userId: string | undefined
+): PersonalActivityAmounts {
+  if (!userId) return ZERO_AMOUNTS;
+
+  const amount = roundCents(Number(payment.amount));
+  if (payment.from_user_id === userId) {
+    return { ...ZERO_AMOUNTS, paid: amount };
+  }
+  if (payment.to_user_id === userId) {
+    return { ...ZERO_AMOUNTS, received: amount };
+  }
+  return ZERO_AMOUNTS;
+}
+
+/** Pairwise debts from expense splits and payments (no cross-member rerouting). */
+export function computeDirectDebts(
+  expenses: {
+    paid_by: string;
+    expense_splits: { user_id: string; share_amount: number }[];
+  }[],
+  payments: { from_user_id: string; to_user_id: string; amount: number }[] = [],
+  currency: string
+): Settlement[] {
+  const owe: Record<string, Record<string, number>> = {};
+
+  const addOwe = (from: string, to: string, amount: number) => {
+    if (from === to || Math.abs(amount) < 0.005) return;
+    if (!owe[from]) owe[from] = {};
+    owe[from][to] = roundCents((owe[from][to] ?? 0) + amount);
+  };
+
+  for (const expense of expenses) {
+    for (const split of expense.expense_splits ?? []) {
+      if (split.user_id !== expense.paid_by) {
+        addOwe(split.user_id, expense.paid_by, Number(split.share_amount));
+      }
+    }
+  }
+
+  for (const payment of payments) {
+    addOwe(payment.from_user_id, payment.to_user_id, -Number(payment.amount));
+  }
+
+  const pairs = new Set<string>();
+  for (const from of Object.keys(owe)) {
+    for (const to of Object.keys(owe[from])) {
+      if (from !== to) {
+        pairs.add([from, to].sort().join('|'));
+      }
+    }
+  }
+
+  const settlements: Settlement[] = [];
+  for (const key of pairs) {
+    const [a, b] = key.split('|');
+    const aOwesB = owe[a]?.[b] ?? 0;
+    const bOwesA = owe[b]?.[a] ?? 0;
+    const net = roundCents(aOwesB - bOwesA);
+    if (net > 0.005) {
+      settlements.push({ from: a, to: b, amount: net, currency });
+    } else if (net < -0.005) {
+      settlements.push({ from: b, to: a, amount: -net, currency });
+    }
+  }
+
+  settlements.sort((x, y) => y.amount - x.amount);
+  return settlements;
+}

@@ -108,9 +108,9 @@ export default function BalancesScreen() {
         </View>
       ))}
 
-      <Text style={[styles.section, styles.settleTitle]}>Settle up</Text>
+      <Text style={[styles.section, styles.settleTitle]}>Who owes whom</Text>
       {!hasSettlements ? (
-        <EmptyState title="All settled" subtitle="No payments needed between members" />
+        <EmptyState title="All settled" subtitle="No outstanding debts between members" />
       ) : (
         currencies.flatMap((currency) =>
           (settlementsByCurrency[currency] ?? []).map((s, i) => (

@@ -2,14 +2,15 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo } from 'react';
 import { FlatList, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
-import { memberName, ExpenseRow } from '@/components/ExpenseRow';
 import { BalanceCard } from '@/components/BalanceCard';
+import { ExpenseRow, memberName, PersonalAmounts } from '@/components/ExpenseRow';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, LoadingScreen, Screen } from '@/components/ui/Screen';
 import { theme } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
-import { useExpenses, usePayments, useTrip } from '@/hooks/useTrip';
 import { useBalances } from '@/hooks/useBalances';
+import { useExpenses, usePayments, useTrip } from '@/hooks/useTrip';
+import { getUserExpenseAmounts, getUserPaymentAmounts } from '@/lib/balances';
 import { formatMoney, formatRelativeDate } from '@/lib/format';
 import type { ExpenseWithSplits, Payment } from '@/types/database';
 
@@ -148,6 +149,7 @@ export default function TripDetailScreen() {
               <ExpenseRow
                 expense={item.data}
                 payerName={memberName(members, item.data.paid_by)}
+                personalAmounts={getUserExpenseAmounts(item.data, user?.id)}
                 onPress={() => router.push(`/trip/${id}/expense/${item.data.id}`)}
               />
             );
@@ -155,6 +157,7 @@ export default function TripDetailScreen() {
 
           const payment = item.data;
           const currency = payment.currency || defaultCurrency;
+          const personalAmounts = getUserPaymentAmounts(payment, user?.id);
           return (
             <View style={styles.paymentRow}>
               <Text style={styles.paymentText}>
@@ -168,6 +171,7 @@ export default function TripDetailScreen() {
                 Settlement · {formatRelativeDate(payment.created_at)}
                 {payment.note ? ` · ${payment.note}` : ''}
               </Text>
+              <PersonalAmounts currency={currency} amounts={personalAmounts} />
             </View>
           );
         }}

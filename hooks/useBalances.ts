@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
 
 import {
-  computeBalancesByCurrency,
-  simplifyDebts,
-  type Settlement,
+    computeBalancesByCurrency,
+    computeDirectDebts,
+    type Settlement,
 } from '@/lib/balances';
 import type { ExpenseWithSplits, Payment, TripMember } from '@/types/database';
 
@@ -43,10 +43,23 @@ export function useBalances(
     );
     const currencies = Object.keys(balancesByCurrency).sort();
 
+    const expenseDebtRows = (expenses ?? []).map((e) => ({
+      paid_by: e.paid_by,
+      currency: e.currency || defaultCurrency,
+      expense_splits: (e.expense_splits ?? []).map((s) => ({
+        user_id: s.user_id,
+        share_amount: Number(s.share_amount),
+      })),
+    }));
+
     const settlementsByCurrency = Object.fromEntries(
       currencies.map((currency) => [
         currency,
-        simplifyDebts(balancesByCurrency[currency], currency),
+        computeDirectDebts(
+          expenseDebtRows.filter((e) => e.currency === currency),
+          paymentRows.filter((p) => p.currency === currency),
+          currency
+        ),
       ])
     ) as Record<string, Settlement[]>;
 
